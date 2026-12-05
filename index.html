@@ -576,9 +576,11 @@ window.addEventListener('scroll', () => {
 (function(){
  const hero=document.getElementById('hero-stage'),slot=document.getElementById('headline');
  const cv=document.getElementById('energy-canvas'),ctx=cv.getContext('2d');
+ const GL=document.createElement('canvas'),gx=GL.getContext('2d'),GS=1/6;   // glow layer at 1/6 scale
+ const GW=document.createElement('canvas'),gw=GW.getContext('2d');           // and a wider one at 1/18, for the soft halo
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const FONT="700 {s}px 'Helvetica Neue',Helvetica,Arial,sans-serif";
- const REST=[242,240,233],HOT=[176,206,255],SPARK=[240,247,255];
+ const REST=[242,240,233],HOT=[200,222,255],SPARK=[255,255,255];
  let W=0,H=0,P=[],TXT=[],font='',wx0=0,wx1=0,raf=0,visible=true,t0=performance.now(),first=true;
  const ptr={x:-1e4,y:-1e4,px:-1e4,py:-1e4,in:false};
  const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
@@ -589,6 +591,8 @@ window.addEventListener('scroll', () => {
  function build(){
   const hr=hero.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
   W=hr.width;H=hr.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  GL.width=Math.ceil(W*GS);GL.height=Math.ceil(H*GS);gx.setTransform(GS,0,0,GS,0,0);
+  GW.width=Math.ceil(W*GS/3);GW.height=Math.ceil(H*GS/3);
   const sw=slot.getBoundingClientRect().width,L=lines(W);
   const off=document.createElement('canvas'),o=off.getContext('2d');
   o.font=FONT.replace('{s}',100);
@@ -623,9 +627,10 @@ window.addEventListener('scroll', () => {
   ctx.font=font;ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle='rgb(242,240,233)';
   for(const[l,x,y]of TXT)ctx.fillText(l,x,y);
   const pv=Math.min(1,Math.hypot(ptr.x-ptr.px,ptr.y-ptr.py)/25);
+  gx.clearRect(0,0,W,H);let glow=0;
   for(const p of P){
    if(!reduce){
-    const d0=p.hx-waveX;let target=.05+Math.exp(-(d0*d0)/(ww*ww))*.42;
+    const d0=p.hx-waveX;let target=.05+Math.exp(-(d0*d0)/(ww*ww))*.55;
     if(ptr.in){const dx=p.x-ptr.x,dy=p.y-ptr.y,d=Math.hypot(dx,dy);
      if(d<R){const f=1-d/R;target=Math.max(target,f*(.55+pv*.6));p.vx+=dx/(d||1)*f*.9;p.vy+=dy/(d||1)*f*.9}}
     p.e+=(target-p.e)*(target>p.e?.25:.035);
@@ -636,8 +641,16 @@ window.addEventListener('scroll', () => {
    }
    const s=p.s*(1+p.e*.6);ctx.globalAlpha=.88+p.e*.12;ctx.fillStyle=col(Math.min(1,p.e));
    ctx.fillRect(p.x-s/2,p.y-s/2,s,s);
+   if(p.e>.14){const k=(p.e-.14)/.86;gx.globalAlpha=Math.min(1,k*1.4);gx.fillStyle=col(Math.min(1,p.e));const g=s*2.4;gx.fillRect(p.x-g/2,p.y-g/2,g,g);glow++}
   }
-  ctx.globalAlpha=1;ptr.px=ptr.x;ptr.py=ptr.y;
+  ctx.globalAlpha=1;
+  if(glow){   // bloom: the small layer drawn back up twice, tight then wide, added as light
+   ctx.save();ctx.globalCompositeOperation='lighter';ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+   gw.clearRect(0,0,GW.width,GW.height);gw.imageSmoothingEnabled=true;gw.drawImage(GL,0,0,GW.width,GW.height);
+   ctx.globalAlpha=.55;ctx.drawImage(GL,0,0,GL.width/GS,GL.height/GS);
+   ctx.globalAlpha=.5;ctx.drawImage(GW,0,0,GW.width*3/GS,GW.height*3/GS);
+   ctx.restore();
+  }ptr.px=ptr.x;ptr.py=ptr.y;
   if(!reduce&&visible&&!document.hidden)raf=requestAnimationFrame(frame);
  }
  function sync(){cancelAnimationFrame(raf);if(!reduce&&visible&&!document.hidden)raf=requestAnimationFrame(frame);else frame(performance.now())}
