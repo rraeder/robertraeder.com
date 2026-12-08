@@ -23,12 +23,19 @@
 <link rel="icon" href="/favicon.ico?v=2" sizes="any"/>
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml"/>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2"/>
-<link rel="preload" as="fetch" crossorigin href="/brain/shell-hd.bin" media="(pointer:fine) and (min-width:820px)"/>
-<link rel="preload" as="fetch" crossorigin href="/brain/shell-lite.bin" media="(pointer:coarse), (max-width:819px)"/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400&family=Lora:wght@400&display=swap" rel="stylesheet"/>
+<link rel="preload" as="fetch" crossorigin href="/brain/shell-hd.pack?v=1" media="(pointer:fine) and (min-width:820px)"/>
+<link rel="preload" as="fetch" crossorigin href="/brain/shell-lite.pack?v=1" media="(pointer:coarse), (max-width:819px)"/>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/lora-latin-400-normal.woff2"/>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/ibm-plex-mono-latin-400-normal.woff2"/>
 <style>
+/* fonts, self-hosted (the same Google Fonts files and subsets, served from this site) */
+@font-face{font-family:'Lora';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/lora-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Lora';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/lora-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:300;font-display:swap;src:url(/fonts/ibm-plex-mono-latin-ext-300-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:300;font-display:swap;src:url(/fonts/ibm-plex-mono-latin-300-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/ibm-plex-mono-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/ibm-plex-mono-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
 :root {
   --bg:   #09090a;
   --rule: rgba(255,255,255,0.07);
@@ -665,7 +672,7 @@ window.addEventListener('scroll', () => {
  build();sync();
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/vendor/three-r128.min.js"></script>
 
 <script>/* BRAIN SCENE: a particle brain behind the headline; scrolling slices it axially down to the midbrain */
 (async function(){
@@ -679,7 +686,28 @@ window.addEventListener('scroll', () => {
  // Phones / coarse pointers / small screens get the 1 mm grid on the 2D path and a sparser surface; desktop keeps 0.5 mm in a 3D texture.
  const LITE=matchMedia('(pointer: coarse)').matches||Math.min(innerWidth,screen.width||innerWidth)<820;
  const DPR_CAP=2;
- let SHB;try{SHB=await (await fetch(LITE?'/brain/shell-lite.bin':'/brain/shell-hd.bin')).arrayBuffer()}catch(e){return}
+ // surface points: the packed file (about half the size, see tools/pack_shell.py), unpacked natively; the raw .bin without DecompressionStream
+ const STEM=LITE?'/brain/shell-lite':'/brain/shell-hd';
+ async function loadShell(){
+  if(window.DecompressionStream)try{
+   const res=await fetch(STEM+'.pack?v=1');if(!res.ok)throw 0;
+   const b=new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),dv=new DataView(b.buffer);
+   if(dv.getUint32(0,true)!==0x31425252)throw 0;   // 'RRB1'
+   const n=dv.getUint32(4,true),nb=dv.getUint32(8,true),o=[0,1,2].map(i=>dv.getInt32(12+4*i,true)),d=[0,1,2].map(i=>dv.getUint32(24+4*i,true)),cs=dv.getUint16(36,true),u=dv.getUint16(38,true);
+   const xyz=new Float32Array(n*3),nrm=new Int8Array(n*3),lum=new Uint8Array(n);
+   let p=40,end=40+nb,lin=0,v=0,sh=0,i=0;const R=40+nb,ND=R+3*n,LU=ND+3*n;let nx=0,ny=0,nz=0;
+   for(;p<end;p++){const c=b[p];v+=(c&127)*2**sh;sh+=7;if(c<128){lin+=v;v=0;sh=0;
+    const x=lin%d[0],y=Math.floor(lin/d[0])%d[1],z=Math.floor(lin/(d[0]*d[1]));
+    xyz[i*3]=((x+o[0])*cs+b[R+i])/u;xyz[i*3+1]=((y+o[1])*cs+b[R+n+i])/u;xyz[i*3+2]=((z+o[2])*cs+b[R+2*n+i])/u;
+    nx=(nx+b[ND+i])&255;ny=(ny+b[ND+n+i])&255;nz=(nz+b[ND+2*n+i])&255;nrm[i*3]=nx<<24>>24;nrm[i*3+1]=ny<<24>>24;nrm[i*3+2]=nz<<24>>24;
+    lum[i]=b[LU+i];i++}}
+   if(i===n)return{n,xyz,nrm,lum};
+  }catch(e){}
+  const B=await (await fetch(STEM+'.bin?v=1')).arrayBuffer(),n=new Uint32Array(B,0,1)[0],q=new Int16Array(B,4,n*3),xyz=new Float32Array(n*3);
+  for(let k=0;k<n*3;k++)xyz[k]=q[k]/100;
+  return{n,xyz,nrm:new Int8Array(B,4+n*6,n*3),lum:new Uint8Array(B,4+n*9,n)};
+ }
+ let SH;try{SH=await loadShell()}catch(e){return}
  // slices-hd.webp: 97 axial slices (z=-14..82, 1 mm apart) of 294x366 voxels at 0.5 mm, each tile padded 1 px, 10x10 grid; 0 = outside brain
  const SLICE_META={NX:294,NY:366,NZ:97,TX:296,TY:368,cols:10,rows:10,z0:-14,x0:-73,y0:-108,vox:.5};
  const LITE_META={NX:147,NY:183,NZ:97,TX:149,TY:185,cols:10,rows:10,z0:-14,x0:-72.75,y0:-107.75,vox:1}; // slices-lite.webp: same slices at 1 mm
@@ -687,12 +715,11 @@ window.addEventListener('scroll', () => {
 
  // surface: a lattice of points (0.8 mm; 1.25 mm on phones), settled onto the smooth surface of the folded cortex (from the T1 slices) and, below z = -13,
  // the mask surface; each has an outward normal and a luminance that falls off into the sulci (see tools/build_shell.py)
- // layout: uint32 N | int16 xyz (MNI mm x100) | int8 normal x127 | uint8 luminance
- const n=new Uint32Array(SHB,0,1)[0];
- const q16=new Int16Array(SHB,4,n*3),q8=new Int8Array(SHB,4+n*6,n*3),qL=new Uint8Array(SHB,4+n*9,n);
+ // per point: xyz (MNI mm), int8 normal x127, uint8 luminance
+ const n=SH.n,q16=SH.xyz,q8=SH.nrm,qL=SH.lum;
  const P=new Float32Array(n*3),Nn=new Float32Array(n*3),Lm=new Float32Array(n),Zs=new Float32Array(n);
  for(let i=0;i<n;i++){
-  const x=q16[i*3]/100,y=q16[i*3+1]/100,z=q16[i*3+2]/100;
+  const x=q16[i*3],y=q16[i*3+1],z=q16[i*3+2];
   P[i*3]=-(x-C.x);P[i*3+1]=z-C.z;P[i*3+2]=y-C.y;
   Nn[i*3]=-q8[i*3]/127;Nn[i*3+1]=q8[i*3+2]/127;Nn[i*3+2]=q8[i*3+1]/127;
   Lm[i]=qL[i]/255;Zs[i]=z;
@@ -721,7 +748,7 @@ window.addEventListener('scroll', () => {
  // cut face: a 0.5 mm MRI slice (nearest 1 mm layer, no blending between layers).
  // WebGL2: the atlas is unpacked into a 3D texture; WebGL1: sampled straight from the padded 2D atlas.
  const gl2=!!(ren.capabilities&&ren.capabilities.isWebGL2),use3D=!LITE&&gl2&&!!THREE.DataTexture3D;
- const M=LITE?LITE_META:SLICE_META,SRC=LITE?'/brain/slices-lite.webp':'/brain/slices-hd.webp';
+ const M=LITE?LITE_META:SLICE_META,SRC=LITE?'/brain/slices-lite.webp?v=1':'/brain/slices-hd.webp?v=1';
  const FU={tex:{value:new THREE.DataTexture(new Uint8Array(4),1,1)},uCut:U.uCut,uOp:{value:.2},uGlow:{value:0},uTime:{value:0},uReady:{value:0},
   uN:{value:new THREE.Vector3(M.NX,M.NY,M.NZ)},uT:{value:new THREE.Vector4(M.TX,M.TY,M.cols,M.rows)},
   uO:{value:new THREE.Vector4(M.x0,M.y0,M.z0,M.vox)},uC:{value:new THREE.Vector3(C.x,C.y,C.z)}};
