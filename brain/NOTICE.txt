@@ -19,3 +19,7 @@ or misuse of this software package.
 
 References: Fonov et al., NeuroImage 54 (2011) 313-327;
 Fonov et al., NeuroImage 47 (2009) S102.
+
+Caching: everything in /brain, /fonts and /vendor is cached by browsers for a year (vercel.json).
+After replacing a file here, raise its ?v= number where index.html loads it, or browsers keep the old one.
+The .pack files are made from the .bin files by tools/pack_shell.py; run it after tools/build_shell.py.
