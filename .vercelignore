@@ -1,0 +1,6 @@
+# Privacy: keep the full-size photo originals (which carry camera/GPS metadata)
+# in the repo but off the deployed site. The page uses the /img/*.webp copies.
+/boston.jpeg
+/portrait.jpg
+/race.jpg
+/runner.jpg
